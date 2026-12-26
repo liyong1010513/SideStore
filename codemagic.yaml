@@ -1,0 +1,42 @@
+workflows:
+  sidestore-build:
+    name: SideStore Build (patched SideSign)
+    instance_type: mac_mini_m1
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      vars:
+        CHANNEL: nightly
+        RELEASE_NAME: Nightly
+    cache:
+      cache_paths:
+        - ~/Library/Caches/org.swift.swiftpm
+    scripts:
+      - name: Init submodules and use patched SideSign
+        script: |
+          git submodule update --init --recursive
+          git -C Dependencies/SideSign fetch origin main
+          git -C Dependencies/SideSign checkout origin/main
+          grep -n "X-Apple-Client-App-Name" Dependencies/SideSign/Sources/DeveloperPortal/Authentication.swift
+      - name: Install tools
+        script: |
+          eval "$(/opt/homebrew/bin/brew shellenv)" || true
+          brew install ldid xcbeautify
+      - name: Setup version
+        script: |
+          MARKETING_VERSION=$(python3 scripts/ci/workflow.py get-marketing-version)
+          SHORT_COMMIT=$(python3 scripts/ci/workflow.py commit-id)
+          NORMALIZED_VERSION=$(python3 scripts/ci/workflow.py compute-normalized "$MARKETING_VERSION" "1" "$SHORT_COMMIT")
+          python3 scripts/ci/workflow.py set-marketing-version "$NORMALIZED_VERSION"
+          echo "MARKETING_VERSION=$NORMALIZED_VERSION" >> $CM_ENV
+      - name: Pre-populate Binary Artifacts
+        script: |
+          ARTIFACTS_DIR="$HOME/Library/Caches/org.swift.swiftpm/artifacts"
+          mkdir -p "$ARTIFACTS_DIR"
+          curl -fsSL "https://github.com/krzyzanowskim/OpenSSL/releases/download/3.6.2000/OpenSSL.xcframework.zip" -o "$ARTIFACTS_DIR/https___github_com_krzyzanowskim_OpenSSL_releases_download_3_6_2000_OpenSSL_xcframework_zip"
+          curl -fsSL "https://github.com/mahee96/unicorn/releases/download/2.1.4-multiarch/Unicorn.xcframework.zip" -o "$ARTIFACTS_DIR/https___github_com_mahee96_unicorn_releases_download_2_1_4_multiarch_Unicorn_xcframework_zip"
+      - name: Build
+        script: python3 scripts/ci/workflow.py build
+    artifacts:
+      - SideStore.ipa
+      - build-logs.zip
