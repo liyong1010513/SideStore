@@ -34,7 +34,7 @@ jobs:
           submodules: recursive
           fetch-depth: 0
       - name: Use patched SideSign (fix -20970)
-         run: |
+        run: |
            git -C Dependencies/SideSign fetch origin main
            git -C Dependencies/SideSign checkout origin/main
 
